@@ -1,0 +1,1000 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum SystemRole {
+  MEMBER
+  CONTENT_MODERATOR
+  PLACE_REVIEWER
+  SAFETY_MODERATOR
+  SENSITIVE_REPORT_HANDLER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DELETION_REQUESTED
+}
+
+enum MemberLevel {
+  NEW_EXPLORER
+  ACTIVE_MEMBER
+  COMMUNITY_CONTRIBUTOR
+  TRUSTED_CONTRIBUTOR
+  EXPERT_CONTRIBUTOR
+  COMMUNITY_AMBASSADOR
+}
+
+enum PlaceMainCategory {
+  FOOD_AND_RESTAURANTS
+  TOURISM_AND_TRAVEL
+  HANGOUTS_AND_LIFESTYLE
+  EDUCATION_AND_STUDY
+  SHOPPING
+  SPORTS_AND_RECREATION
+  HEALTH_AND_SERVICES
+  LOCAL_HIDDEN_GEMS
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_INFO
+}
+
+enum SafetyLabel {
+  GREEN
+  YELLOW
+  RED
+  GREY
+}
+
+enum TimeOfDay {
+  MORNING
+  AFTERNOON
+  EVENING
+  NIGHTTIME
+}
+
+enum SafetyConcernCategory {
+  POOR_LIGHTING
+  HARASSMENT
+  THEFT_CONCERNS
+  UNSAFE_ENTRANCES
+  TRANSPORT_DIFFICULTIES
+  UNMAINTAINED_FACILITIES
+  SUSPICIOUS_CONDITIONS
+  OTHER
+}
+
+enum PostType {
+  TEXT
+  RECOMMENDATION
+  QUESTION
+  EXPERIENCE
+  POLL
+  CONFESSION
+  VOICE_DISCUSSION
+  ALERT
+}
+
+enum ReputationEventType {
+  ACCOUNT_VERIFICATION
+  PLACE_APPROVED
+  MEANINGFUL_REVIEW
+  HELPFUL_VOTE_RECEIVED
+  VERIFIED_PLACE_INFO
+  SAFETY_REVIEW_APPROVED
+  PLACE_UPDATE_APPROVED
+  HELPFUL_ANSWER
+  VISIT_CONFIRMED
+  FRAUD_REVERSAL
+  MODERATION_PENALTY
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  PLACE
+  PLACE_REVIEW
+  SAFETY_REVIEW
+  PROFILE
+  MESSAGE
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  ACTION_TAKEN
+  DISMISSED
+}
+
+enum SensitiveReportCategory {
+  ONLINE_SCAM
+  FRAUD
+  HARASSMENT
+  CONSUMER_EXPLOITATION
+  INSTITUTIONAL_MISCONDUCT
+  PUBLIC_SAFETY
+  CORRUPTION_ALLEGATION
+}
+
+enum SensitiveReportStatus {
+  SUBMITTED
+  ASSIGNED
+  UNDER_INVESTIGATION
+  INFO_REQUESTED
+  REFERRED
+  CLOSED
+}
+
+// ============================================================================
+// PRIVATE IDENTITY & SECURITY (Never exposed in public API responses)
+// ============================================================================
+
+model User {
+  id                  String        @id @default(cuid())
+  email               String        @unique
+  emailVerifiedAt     DateTime?
+  passwordHash        String?
+  phone               String?       @unique
+  phoneVerifiedAt     DateTime?
+  googleId            String?       @unique
+  role                SystemRole    @default(MEMBER)
+  status              AccountStatus @default(PENDING_VERIFICATION)
+  twoFactorEnabled    Boolean       @default(false)
+  twoFactorSecret     String?
+  failedLoginAttempts Int           @default(0)
+  lockedUntil         DateTime?
+  acceptedTermsAt     DateTime?
+  deletionRequestedAt DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  sessions            UserSession[]
+  verificationTokens  VerificationToken[]
+  securityEvents      UserSecurityEvent[]
+  profile             AnonymousProfile?
+  moderationActions   ModerationAction[] @relation("ModeratorActions")
+  sensitiveAccessLogs ReportAccessLog[]
+
+  @@map("users")
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  userAgent  String?
+  ipHash     String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String   // "EMAIL_VERIFY" | "PASSWORD_RESET"
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+model UserSecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  eventType String
+  ipHash    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("user_security_events")
+}
+
+// ============================================================================
+// PUBLIC ANONYMOUS IDENTITY
+// ============================================================================
+
+model AnonymousProfile {
+  id                    String      @id @default(cuid())
+  userId                String      @unique
+  username              String      @unique
+  avatarId              String      @default("avatar-compass")
+  bio                   String?     @db.VarChar(400)
+  homeDivision          String?
+  homeDistrict          String?
+  interests             String[]    @default([])
+  reputationPoints      Int         @default(0)
+  trustScore            Float       @default(50.0)
+  level                 MemberLevel @default(NEW_EXPLORER)
+  isVerifiedMember      Boolean     @default(false)
+  lastUsernameChangeAt  DateTime?
+  allowIncomingMessages Boolean     @default(true)
+  allowAnonymousInbox   Boolean     @default(true)
+  showSavedPublicly     Boolean     @default(false)
+  preferredLocale       String      @default("en")
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submittedPlaces      Place[]               @relation("PlaceSubmitter")
+  placeReviews         PlaceReview[]
+  reviewVotes          PlaceReviewVote[]
+  visitConfirmations   VisitConfirmation[]
+  placeUpdates         PlaceUpdate[]
+  safetyReviews        SafetyReview[]
+  safetyReports        SafetyReport[]
+  posts                Post[]
+  comments             PostComment[]
+  postReactions        PostReaction[]
+  postBookmarks        PostBookmark[]
+  pollVotes            PollVote[]
+  reputationEvents     ReputationEvent[]
+  badges               MemberBadge[]
+  savedPlaces          SavedPlace[]
+  collections          Collection[]
+  visitedDistricts     VisitedDistrict[]
+  communityMemberships CommunityMember[]
+  notifications        Notification[]
+  sentMessages         Message[]             @relation("MessageSender")
+  conversationsA       Conversation[]        @relation("ConvParticipantA")
+  conversationsB       Conversation[]        @relation("ConvParticipantB")
+  blocksInitiated      UserBlock[]           @relation("Blocker")
+  blocksReceived       UserBlock[]           @relation("Blocked")
+  reportsFiled         Report[]              @relation("Reporter")
+  sensitiveReports     SensitiveReport[]
+  appeals              ModerationAppeal[]
+  itineraries          TripItinerary[]
+
+  @@index([reputationPoints])
+  @@index([trustScore])
+  @@map("anonymous_profiles")
+}
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker AnonymousProfile @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked AnonymousProfile @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@map("user_blocks")
+}
+
+// ============================================================================
+// DISCOVER BANGLADESH — PLACES & GEOGRAPHY
+// ============================================================================
+
+model Place {
+  id                  String                               @id @default(cuid())
+  slug                String                               @unique
+  name                String
+  nameBn              String?
+  mainCategory        PlaceMainCategory
+  subCategory         String
+  division            String
+  district            String
+  upazila             String?
+  neighborhood        String?
+  address             String
+  latitude            Float
+  longitude           Float
+  geoPoint            Unsupported("geography(Point, 4326)")?
+  description         String
+  priceRange          String                               @default("MODERATE") // "BUDGET" | "MODERATE" | "PREMIUM"
+  approxBudgetBdt     Int?
+  openingHours        String?
+  contactInfo         String?
+  bestVisitingTime    String?
+  helpfulTips         String?
+  moodTags            String[]                             @default([])
+  isHiddenGem         Boolean                              @default(false)
+  isSponsored         Boolean                              @default(false)
+  status              SubmissionStatus                     @default(PENDING)
+  rejectionReason     String?
+  averageRating       Float                                @default(0)
+  reviewCount         Int                                  @default(0)
+  visitCount          Int                                  @default(0)
+  safetyLabel         SafetyLabel                          @default(GREY)
+  safetyReviewCount   Int                                  @default(0)
+  submitterId         String
+  approvedAt          DateTime?
+  createdAt           DateTime                             @default(now())
+  updatedAt           DateTime                             @updatedAt
+  deletedAt           DateTime?
+
+  submitter          AnonymousProfile    @relation("PlaceSubmitter", fields: [submitterId], references: [id])
+  media              PlaceMedia[]
+  reviews            PlaceReview[]
+  visitConfirmations VisitConfirmation[]
+  updates            PlaceUpdate[]
+  safetyReviews      SafetyReview[]
+  safetyReports      SafetyReport[]
+  savedBy            SavedPlace[]
+  collectionItems    CollectionItem[]
+  posts              Post[]
+  itineraryStops     TripStop[]
+
+  @@index([division, district])
+  @@index([mainCategory, status])
+  @@index([safetyLabel])
+  @@index([averageRating])
+  @@map("places")
+}
+
+model PlaceMedia {
+  id        String   @id @default(cuid())
+  placeId   String
+  url       String
+  mediaType String   @default("IMAGE")
+  caption   String?
+  exifStripped Boolean @default(true)
+  createdAt DateTime @default(now())
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@index([placeId])
+  @@map("place_media")
+}
+
+model PlaceReview {
+  id                  String    @id @default(cuid())
+  placeId             String
+  authorId            String
+  overallRating       Int       // 1-5
+  foodQualityRating   Int?
+  serviceRating       Int?
+  environmentRating   Int?
+  cleanlinessRating   Int?
+  valueRating         Int?
+  accessibilityRating Int?
+  title               String?
+  body                String
+  visitConfirmed      Boolean   @default(false)
+  helpfulCount        Int       @default(0)
+  rankingScore        Float     @default(0)
+  rankingReason       String?
+  businessResponse    String?
+  businessRespondedAt DateTime?
+  isFlagged           Boolean   @default(false)
+  isApproved          Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  place  Place             @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  author AnonymousProfile  @relation(fields: [authorId], references: [id])
+  votes  PlaceReviewVote[]
+
+  @@unique([placeId, authorId])
+  @@index([placeId, rankingScore])
+  @@index([authorId])
+  @@map("place_reviews")
+}
+
+model PlaceReviewVote {
+  id        String   @id @default(cuid())
+  reviewId  String
+  voterId   String
+  isHelpful Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  review PlaceReview      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  voter  AnonymousProfile @relation(fields: [voterId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, voterId])
+  @@map("place_review_votes")
+}
+
+model VisitConfirmation {
+  id        String   @id @default(cuid())
+  placeId   String
+  profileId String
+  visitedAt DateTime @default(now())
+  note      String?
+  createdAt DateTime @default(now())
+
+  place   Place            @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, profileId])
+  @@map("visit_confirmations")
+}
+
+model PlaceUpdate {
+  id        String           @id @default(cuid())
+  placeId   String
+  authorId  String
+  summary   String
+  status    SubmissionStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  place  Place            @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  author AnonymousProfile @relation(fields: [authorId], references: [id])
+
+  @@index([placeId])
+  @@map("place_updates")
+}
+
+// ============================================================================
+// SAFE BANGLADESH — SAFETY REVIEWS, REPORTS & ALERTS
+// ============================================================================
+
+model SafetyReview {
+  id                    String           @id @default(cuid())
+  placeId               String
+  authorId              String
+  timeOfDay             TimeOfDay
+  overallSentiment      SafetyLabel      // GREEN | YELLOW | RED
+  securityPresence      Int              // 1-5
+  cctvArrangement       Int?             // 1-5
+  lightingCondition     Int              // 1-5
+  crowdCondition        Int              // 1-5
+  cleanliness           Int?             // 1-5
+  entranceExitClarity   Int?             // 1-5
+  transportAvailability Int              // 1-5
+  emergencySupport      Int?             // 1-5
+  accessibilityScore    Int?             // 1-5
+  familyFriendly        Boolean          @default(false)
+  soloFriendly          Boolean          @default(false)
+  wellLit               Boolean          @default(false)
+  securityPersonnel     Boolean          @default(false)
+  wheelchairAccessible  Boolean          @default(false)
+  childFriendly         Boolean          @default(false)
+  populatedArea         Boolean          @default(false)
+  notes                 String
+  status                SubmissionStatus @default(APPROVED)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  place  Place            @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  author AnonymousProfile @relation(fields: [authorId], references: [id])
+
+  @@index([placeId, timeOfDay])
+  @@index([status])
+  @@map("safety_reviews")
+}
+
+model SafetyReport {
+  id          String                @id @default(cuid())
+  placeId     String?
+  district    String
+  locationDesc String
+  category    SafetyConcernCategory
+  timeOfDay   TimeOfDay?
+  description String
+  evidenceUrl String?
+  reporterId  String
+  status      SubmissionStatus      @default(PENDING)
+  publicNote  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime              @default(now())
+
+  place    Place?           @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  reporter AnonymousProfile @relation(fields: [reporterId], references: [id])
+
+  @@index([status, district])
+  @@map("safety_reports")
+}
+
+model SafetyAlert {
+  id          String   @id @default(cuid())
+  division    String
+  district    String
+  title       String
+  summary     String
+  severity    SafetyLabel
+  isActive    Boolean  @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([district, isActive])
+  @@map("safety_alerts")
+}
+
+// ============================================================================
+// BANGLADESH REPUTATION SYSTEM (BRS)
+// ============================================================================
+
+model ReputationEvent {
+  id          String              @id @default(cuid())
+  profileId   String
+  eventType   ReputationEventType
+  pointsDelta Int
+  trustDelta  Float               @default(0)
+  sourceType  String?
+  sourceId    String?
+  reason      String
+  isReversed  Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@index([sourceType, sourceId])
+  @@map("reputation_events")
+}
+
+model BadgeDefinition {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  nameBn      String?
+  description String
+  iconName    String
+  criteriaKey String
+  threshold   Int
+  createdAt   DateTime @default(now())
+
+  awarded MemberBadge[]
+
+  @@map("badge_definitions")
+}
+
+model MemberBadge {
+  id        String   @id @default(cuid())
+  profileId String
+  badgeId   String
+  awardedAt DateTime @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  badge   BadgeDefinition  @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, badgeId])
+  @@map("member_badges")
+}
+
+// ============================================================================
+// COMMUNITY FEED, COMMUNITIES, VOICE OF BANGLADESH, PULSE
+// ============================================================================
+
+model Community {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  nameBn      String?
+  description String
+  category    String
+  division    String?
+  rules       String[] @default([])
+  memberCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  members CommunityMember[]
+  posts   Post[]
+
+  @@map("communities")
+}
+
+model CommunityMember {
+  id          String   @id @default(cuid())
+  communityId String
+  profileId   String
+  role        String   @default("MEMBER") // "MEMBER" | "MODERATOR"
+  joinedAt    DateTime @default(now())
+
+  community Community        @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  profile   AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, profileId])
+  @@map("community_members")
+}
+
+model Post {
+  id              String    @id @default(cuid())
+  authorId        String
+  communityId     String?
+  placeId         String?
+  postType        PostType  @default(TEXT)
+  topic           String?
+  confessionZone  String?   // e.g. "University", "Career", "Family", "Personal"
+  title           String?
+  content         String
+  isOneTimeAnon   Boolean   @default(false)
+  anonAlias       String?
+  isWhisper       Boolean   @default(false)
+  whisperExpiresAt DateTime?
+  likeCount       Int       @default(0)
+  commentCount    Int       @default(0)
+  repostCount     Int       @default(0)
+  isRemoved       Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  author    AnonymousProfile @relation(fields: [authorId], references: [id])
+  community Community?       @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  place     Place?           @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  media     PostMedia[]
+  comments  PostComment[]
+  reactions PostReaction[]
+  bookmarks PostBookmark[]
+  poll      Poll?
+
+  @@index([postType, createdAt])
+  @@index([communityId, createdAt])
+  @@index([topic])
+  @@map("posts")
+}
+
+model PostMedia {
+  id        String   @id @default(cuid())
+  postId    String
+  url       String
+  mediaType String   @default("IMAGE")
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("post_media")
+}
+
+model PostComment {
+  id             String   @id @default(cuid())
+  postId         String
+  authorId       String
+  parentId       String?
+  content        String
+  isOneTimeAnon  Boolean  @default(false)
+  anonAlias      String?
+  isHelpful      Boolean  @default(false)
+  helpfulVotes   Int      @default(0)
+  isRemoved      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   AnonymousProfile @relation(fields: [authorId], references: [id])
+  parent   PostComment?     @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  PostComment[]    @relation("CommentReplies")
+
+  @@index([postId, createdAt])
+  @@map("post_comments")
+}
+
+model PostReaction {
+  id        String   @id @default(cuid())
+  postId    String
+  profileId String
+  type      String   @default("LIKE")
+  createdAt DateTime @default(now())
+
+  post    Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, profileId, type])
+  @@map("post_reactions")
+}
+
+model PostBookmark {
+  id        String   @id @default(cuid())
+  postId    String
+  profileId String
+  createdAt DateTime @default(now())
+
+  post    Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, profileId])
+  @@map("post_bookmarks")
+}
+
+model Poll {
+  id        String    @id @default(cuid())
+  postId    String?   @unique
+  question  String
+  division  String?
+  category  String?
+  isPulse   Boolean   @default(false)
+  closesAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  post    Post?        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  options PollOption[]
+  votes   PollVote[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id        String @id @default(cuid())
+  pollId    String
+  label     String
+  voteCount Int    @default(0)
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@map("poll_options")
+}
+
+model PollVote {
+  id        String   @id @default(cuid())
+  pollId    String
+  optionId  String
+  profileId String
+  createdAt DateTime @default(now())
+
+  poll    Poll             @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option  PollOption       @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, profileId])
+  @@map("poll_votes")
+}
+
+// ============================================================================
+// COLLECTIONS, JOURNEY & TRIP PLANNER
+// ============================================================================
+
+model SavedPlace {
+  id        String   @id @default(cuid())
+  profileId String
+  placeId   String
+  createdAt DateTime @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  place   Place            @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, placeId])
+  @@map("saved_places")
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  profileId   String
+  title       String
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  items   CollectionItem[]
+
+  @@index([profileId])
+  @@map("collections")
+}
+
+model CollectionItem {
+  id           String   @id @default(cuid())
+  collectionId String
+  placeId      String
+  note         String?
+  addedAt      DateTime @default(now())
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  place      Place      @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, placeId])
+  @@map("collection_items")
+}
+
+model VisitedDistrict {
+  id        String   @id @default(cuid())
+  profileId String
+  division  String
+  district  String
+  visitedAt DateTime @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, district])
+  @@map("visited_districts")
+}
+
+model TripItinerary {
+  id          String   @id @default(cuid())
+  profileId   String
+  title       String
+  budgetBdt   Int?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  stops   TripStop[]
+
+  @@map("trip_itineraries")
+}
+
+model TripStop {
+  id          String @id @default(cuid())
+  itineraryId String
+  placeId     String
+  stopOrder   Int
+  note        String?
+
+  itinerary TripItinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  place     Place         @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@index([itineraryId, stopOrder])
+  @@map("trip_stops")
+}
+
+// ============================================================================
+// NOTIFICATIONS & PRIVATE / ANONYMOUS MESSAGING
+// ============================================================================
+
+model Notification {
+  id        String   @id @default(cuid())
+  profileId String
+  type      String
+  title     String
+  body      String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Conversation {
+  id           String   @id @default(cuid())
+  participantA String
+  participantB String
+  isAccepted   Boolean  @default(false)
+  isAnonymousQ Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  profileA AnonymousProfile @relation("ConvParticipantA", fields: [participantA], references: [id], onDelete: Cascade)
+  profileB AnonymousProfile @relation("ConvParticipantB", fields: [participantB], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([participantA, participantB])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  attachmentUrl  String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       AnonymousProfile @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ============================================================================
+// MODERATION, AUDIT TRAIL & SENSITIVE REPORTING
+// ============================================================================
+
+model Report {
+  id           String           @id @default(cuid())
+  reporterId   String
+  targetType   ReportTargetType
+  targetId     String
+  reason       String
+  details      String?
+  status       ReportStatus     @default(OPEN)
+  resolution   String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  reporter AnonymousProfile @relation("Reporter", fields: [reporterId], references: [id])
+
+  @@index([status, targetType])
+  @@map("reports")
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  moderatorId String
+  actionType  String
+  targetType  String
+  targetId    String
+  reason      String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  moderator User @relation("ModeratorActions", fields: [moderatorId], references: [id])
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("moderation_actions")
+}
+
+model ModerationAppeal {
+  id        String   @id @default(cuid())
+  profileId String
+  actionId  String
+  statement String
+  status    String   @default("PENDING")
+  decision  String?
+  createdAt DateTime @default(now())
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("moderation_appeals")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorRole String?
+  action    String
+  resource  String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+model SensitiveReport {
+  id              String                  @id @default(cuid())
+  referenceCode   String                  @unique
+  reporterId      String
+  category        SensitiveReportCategory
+  subject         String
+  description     String
+  district        String?
+  evidenceUrls    String[]                @default([])
+  status          SensitiveReportStatus   @default(SUBMITTED)
+  handlerNote     String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  reporter   AnonymousProfile  @relation(fields: [reporterId], references: [id])
+  accessLogs ReportAccessLog[]
+
+  @@index([status])
+  @@map("sensitive_reports")
+}
+
+model ReportAccessLog {
+  id        String   @id @default(cuid())
+  reportId  String
+  viewerId  String
+  action    String
+  createdAt DateTime @default(now())
+
+  report SensitiveReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  viewer User            @relation(fields: [viewerId], references: [id])
+
+  @@index([reportId, createdAt])
+  @@map("report_access_logs")
+}
