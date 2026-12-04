@@ -261,6 +261,7 @@ model AnonymousProfile {
   postReactions        PostReaction[]
   postBookmarks        PostBookmark[]
   pollVotes            PollVote[]
+  pollComments         PollComment[]
   reputationEvents     ReputationEvent[]
   badges               MemberBadge[]
   savedPlaces          SavedPlace[]
@@ -277,6 +278,11 @@ model AnonymousProfile {
   sensitiveReports     SensitiveReport[]
   appeals              ModerationAppeal[]
   itineraries          TripItinerary[]
+  quizAttempts         QuizAttempt[]
+  challengeAttempts    DistrictChallengeAttempt[]
+  districtProgress     DistrictExplorationProgress[]
+  shareEvents          ViralShareEvent[]
+  challengeReferrals   ChallengeReferral[]
 
   @@index([reputationPoints])
   @@index([trustScore])
@@ -716,15 +722,21 @@ model Poll {
   id        String    @id @default(cuid())
   postId    String?   @unique
   question  String
+  slug      String?   @unique
   division  String?
+  district  String?
   category  String?
   isPulse   Boolean   @default(false)
+  allowMultiple Boolean @default(false)
+  status    String    @default("ACTIVE")
   closesAt  DateTime?
   createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
 
   post    Post?        @relation(fields: [postId], references: [id], onDelete: Cascade)
   options PollOption[]
   votes   PollVote[]
+  comments PollComment[]
 
   @@map("polls")
 }
@@ -754,6 +766,212 @@ model PollVote {
 
   @@unique([pollId, profileId])
   @@map("poll_votes")
+}
+
+model PollComment {
+  id        String   @id @default(cuid())
+  pollId    String
+  profileId String
+  body      String
+  createdAt DateTime @default(now())
+
+  poll    Poll             @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([pollId, createdAt])
+  @@map("poll_comments")
+}
+
+// ============================================================================
+// VIRAL QUIZZES, DISTRICT CHALLENGES & SHARING
+// ============================================================================
+
+model Quiz {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  category    String
+  version     Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  questions QuizQuestion[]
+  results   QuizResultType[]
+  rules     QuizScoringRule[]
+  attempts  QuizAttempt[]
+
+  @@index([category, isActive])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id        String @id @default(cuid())
+  quizId    String
+  prompt    String
+  sortOrder Int
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@unique([quizId, sortOrder])
+  @@map("quiz_questions")
+}
+
+model QuizAnswer {
+  id         String @id @default(cuid())
+  questionId String
+  label      String
+  scoreKey   String
+  scoreValue Int    @default(1)
+
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_answers")
+}
+
+model QuizResultType {
+  id          String @id @default(cuid())
+  quizId      String
+  key         String
+  title       String
+  description String
+  strengths   Json
+  sortOrder   Int    @default(0)
+
+  quiz     Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  attempts QuizAttempt[]
+
+  @@unique([quizId, key])
+  @@map("quiz_result_types")
+}
+
+model QuizScoringRule {
+  id        String @id @default(cuid())
+  quizId    String
+  scoreKey  String
+  resultKey String
+  minScore  Int
+  maxScore  Int
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, scoreKey, minScore, maxScore])
+  @@map("quiz_scoring_rules")
+}
+
+model QuizAttempt {
+  id         String   @id @default(cuid())
+  quizId     String
+  profileId  String?
+  resultId   String
+  answerData String
+  referralCode String?
+  createdAt  DateTime @default(now())
+
+  quiz    Quiz           @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  result  QuizResultType @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  profile AnonymousProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([quizId, createdAt])
+  @@map("quiz_attempts")
+}
+
+model DistrictChallenge {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  mode        String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  questions DistrictChallengeQuestion[]
+  attempts  DistrictChallengeAttempt[]
+
+  @@map("district_challenges")
+}
+
+model DistrictChallengeQuestion {
+  id          String @id @default(cuid())
+  challengeId String
+  prompt      String
+  districtName String
+  divisionName String
+  latitude    Float
+  longitude   Float
+  sortOrder   Int
+
+  challenge DistrictChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, sortOrder])
+  @@map("district_challenge_questions")
+}
+
+model DistrictChallengeAttempt {
+  id            String   @id @default(cuid())
+  challengeId   String
+  profileId     String?
+  score         Int
+  total         Int
+  totalAttempts Int
+  responseTimeMs Int
+  referralCode  String?
+  createdAt     DateTime @default(now())
+
+  challenge DistrictChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  profile   AnonymousProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([challengeId, createdAt])
+  @@map("district_challenge_attempts")
+}
+
+model DistrictExplorationProgress {
+  id                   String   @id @default(cuid())
+  profileId            String
+  districtName         String
+  identifiedCorrectly  Boolean  @default(false)
+  visitedVoluntarily   Boolean  @default(false)
+  attemptCount         Int      @default(0)
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  profile AnonymousProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, districtName])
+  @@index([profileId, identifiedCorrectly])
+  @@map("district_exploration_progress")
+}
+
+model ViralShareEvent {
+  id           String   @id @default(cuid())
+  profileId    String?
+  entityType   String
+  entityId     String
+  platform     String
+  referralCode String
+  createdAt    DateTime @default(now())
+
+  profile AnonymousProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@map("viral_share_events")
+}
+
+model ChallengeReferral {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  entityType String
+  entityId   String
+  profileId  String?
+  opens     Int      @default(0)
+  joins     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  profile AnonymousProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@map("challenge_referrals")
 }
 
 // ============================================================================

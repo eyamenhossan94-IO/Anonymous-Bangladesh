@@ -3,6 +3,7 @@ import { hashPassword } from "../src/lib/security/password";
 import { DEFAULT_BADGE_DEFINITIONS, calculateMemberLevel } from "../src/lib/reputation/engine";
 import { computeTrustRanking } from "../src/lib/ranking/trust-rank";
 import { aggregateSafetyReviews } from "../src/lib/safety/aggregator";
+import { ALL_DISTRICTS } from "../src/data/bangladesh-geo";
 
 const prisma = new PrismaClient();
 
@@ -555,6 +556,118 @@ async function main() {
             { label: "Good, but feeder rickshaw fares vary", voteCount: 49 },
             { label: "Needs better last-mile coverage", voteCount: 19 }
           ]
+        }
+      }
+    });
+  }
+
+  // 7A. Seed the personality quiz and 64-district challenge
+  const quizCount = await prisma.quiz.count();
+  if (quizCount === 0) {
+    const quiz = await prisma.quiz.create({
+      data: {
+        slug: "who-are-you-anonymously",
+        title: "Who Are You, Anonymously?",
+        description: "Discover the side of you nobody sees.",
+        category: "Personality",
+        questions: {
+          create: [
+            {
+              prompt: "What do you usually do when you are alone?",
+              sortOrder: 1,
+              answers: {
+                create: [
+                  { label: "Observe, read, or plan quietly", scoreKey: "observer", scoreValue: 3 },
+                  { label: "Create something new", scoreKey: "dreamer", scoreValue: 3 },
+                  { label: "Call a friend or meet someone", scoreKey: "social", scoreValue: 3 },
+                  { label: "Go somewhere unexpected", scoreKey: "explorer", scoreValue: 3 }
+                ]
+              }
+            },
+            {
+              prompt: "Do you prefer a crowded place or a quiet environment?",
+              sortOrder: 2,
+              answers: {
+                create: [
+                  { label: "A lively crowd", scoreKey: "social", scoreValue: 3 },
+                  { label: "A peaceful corner", scoreKey: "observer", scoreValue: 3 },
+                  { label: "It depends on the day", scoreKey: "independent", scoreValue: 2 },
+                  { label: "An exciting new place", scoreKey: "explorer", scoreValue: 3 }
+                ]
+              }
+            },
+            {
+              prompt: "When something hurts you, what do you do?",
+              sortOrder: 3,
+              answers: {
+                create: [
+                  { label: "Think deeply before responding", scoreKey: "observer", scoreValue: 3 },
+                  { label: "Express exactly how I feel", scoreKey: "voice", scoreValue: 3 },
+                  { label: "Protect my peace and move forward", scoreKey: "independent", scoreValue: 3 },
+                  { label: "Talk it through with someone loyal", scoreKey: "loyal", scoreValue: 3 }
+                ]
+              }
+            },
+            {
+              prompt: "Do you prefer planning everything or being spontaneous?",
+              sortOrder: 4,
+              answers: {
+                create: [
+                  { label: "Plan every detail", scoreKey: "builder", scoreValue: 3 },
+                  { label: "Stay spontaneous", scoreKey: "explorer", scoreValue: 3 },
+                  { label: "Plan the big things only", scoreKey: "dreamer", scoreValue: 2 },
+                  { label: "Choose based on the moment", scoreKey: "independent", scoreValue: 2 }
+                ]
+              }
+            }
+          ]
+        },
+        results: {
+          create: [
+            { key: "observer", title: "The Silent Observer", description: "You notice everything and reveal very little.", strengths: ["Insightful", "Patient", "Self-aware"], sortOrder: 1 },
+            { key: "dreamer", title: "The Secret Dreamer", description: "You carry vivid ambitions behind a calm exterior.", strengths: ["Creative", "Curious", "Hopeful"], sortOrder: 2 },
+            { key: "explorer", title: "The Fearless Explorer", description: "New places, ideas, and possibilities energize you.", strengths: ["Adventurous", "Flexible", "Bold"], sortOrder: 3 },
+            { key: "social", title: "The Social Butterfly", description: "People, conversation, and shared energy bring out your best.", strengths: ["Warm", "Expressive", "Engaging"], sortOrder: 4 },
+            { key: "loyal", title: "The Loyal Friend", description: "You keep promises and protect the people who matter.", strengths: ["Reliable", "Empathetic", "Steady"], sortOrder: 5 },
+            { key: "independent", title: "The Independent Soul", description: "You choose your own path and trust your inner compass.", strengths: ["Resourceful", "Authentic", "Resilient"], sortOrder: 6 },
+            { key: "builder", title: "The Future Builder", description: "You turn long-term ideas into practical action.", strengths: ["Focused", "Strategic", "Dependable"], sortOrder: 7 },
+            { key: "voice", title: "The Unfiltered Voice", description: "You speak honestly and want your feelings to be understood.", strengths: ["Candid", "Expressive", "Brave"], sortOrder: 8 }
+          ]
+        }
+      }
+    });
+
+    await prisma.quizScoringRule.createMany({
+      data: [
+        { quizId: quiz.id, scoreKey: "observer", resultKey: "observer", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "dreamer", resultKey: "dreamer", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "explorer", resultKey: "explorer", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "social", resultKey: "social", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "loyal", resultKey: "loyal", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "independent", resultKey: "independent", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "builder", resultKey: "builder", minScore: 3, maxScore: 999 },
+        { quizId: quiz.id, scoreKey: "voice", resultKey: "voice", minScore: 3, maxScore: 999 }
+      ]
+    });
+  }
+
+  const challengeCount = await prisma.districtChallenge.count();
+  if (challengeCount === 0) {
+    await prisma.districtChallenge.create({
+      data: {
+        slug: "64-district-challenge",
+        title: "Explore Bangladesh — 64 District Challenge",
+        description: "How much of Bangladesh do you really know?",
+        mode: "FIND_THE_DISTRICT",
+        questions: {
+          create: ALL_DISTRICTS.map((district, index) => ({
+            prompt: `Find ${district.name} on the map.`,
+            districtName: district.name,
+            divisionName: district.division,
+            latitude: district.lat,
+            longitude: district.lng,
+            sortOrder: index + 1
+          }))
         }
       }
     });

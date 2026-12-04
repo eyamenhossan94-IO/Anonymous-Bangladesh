@@ -26,7 +26,8 @@ export async function GET() {
     openReports,
     pendingSafetyReports,
     sensitiveReports,
-    recentActions
+    recentActions,
+    viralStats
   ] = await Promise.all([
     prisma.anonymousProfile.count(),
     prisma.place.count({ where: { status: "APPROVED", deletedAt: null } }),
@@ -78,7 +79,15 @@ export async function GET() {
           orderBy: { createdAt: "desc" },
           take: 20
         })
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    Promise.all([
+      prisma.poll.count(),
+      prisma.quiz.count(),
+      prisma.quizAttempt.count(),
+      prisma.districtChallenge.count(),
+      prisma.districtChallengeAttempt.count(),
+      prisma.viralShareEvent.count()
+    ])
   ]);
 
   if (canViewSensitive && sensitiveReports.length > 0) {
@@ -93,7 +102,18 @@ export async function GET() {
 
   return NextResponse.json({
     role: auth.role,
-    stats: { memberCount, placeCount, reviewCount, postCount },
+    stats: {
+      memberCount,
+      placeCount,
+      reviewCount,
+      postCount,
+      pollCount: viralStats[0],
+      quizCount: viralStats[1],
+      quizAttemptCount: viralStats[2],
+      challengeCount: viralStats[3],
+      challengeAttemptCount: viralStats[4],
+      shareEventCount: viralStats[5]
+    },
     pendingPlaces,
     openReports,
     pendingSafetyReports,

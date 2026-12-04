@@ -126,6 +126,10 @@ export default function AdminDashboardPage() {
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Approved Places</p><p className="text-2xl font-bold mt-1">{data.stats.placeCount}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Place Reviews</p><p className="text-2xl font-bold mt-1">{data.stats.reviewCount}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Community Posts</p><p className="text-2xl font-bold mt-1">{data.stats.postCount}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Pulse Polls</p><p className="text-2xl font-bold mt-1">{data.stats.pollCount}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Quiz Attempts</p><p className="text-2xl font-bold mt-1">{data.stats.quizAttemptCount}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">District Attempts</p><p className="text-2xl font-bold mt-1">{data.stats.challengeAttemptCount}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Share Events</p><p className="text-2xl font-bold mt-1">{data.stats.shareEventCount}</p></CardContent></Card>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

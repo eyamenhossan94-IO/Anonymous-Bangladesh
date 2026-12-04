@@ -25,7 +25,9 @@ import {
   Plus,
   LogOut,
   Menu,
-  X
+  X,
+  Brain,
+  MapPinned
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-providers";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/communities", label: t.nav.communities, icon: Users },
     { href: "/voice", label: t.nav.voice, icon: Megaphone },
     { href: "/pulse", label: t.nav.pulse, icon: BarChart3 },
+    { href: "/personality", label: "Personality Tests", icon: Brain },
+    { href: "/challenge", label: "Bangladesh Challenge", icon: MapPinned },
     {
       href: "/notifications",
       label: t.nav.notifications,
@@ -106,6 +110,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <Link href="/pulse" className="hover:text-foreground transition-colors">
                 {t.nav.pulse}
+              </Link>
+              <Link href="/personality" className="hover:text-foreground transition-colors">
+                Personality Tests
+              </Link>
+              <Link href="/challenge" className="hover:text-foreground transition-colors">
+                Bangladesh Challenge
               </Link>
             </nav>
 

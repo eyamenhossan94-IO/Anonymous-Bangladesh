@@ -177,6 +177,30 @@ export default function HomeDashboardPage() {
 
       {/* Quick Discovery Modes */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/pulse" className="group">
+          <Card className="h-full transition-colors group-hover:border-cyan-500/40">
+            <CardContent className="p-4 space-y-1">
+              <p className="text-sm font-semibold text-cyan-400">Bangladesh Pulse</p>
+              <p className="text-xs text-muted-foreground">Vote anonymously and compare with the stated member sample.</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/personality" className="group">
+          <Card className="h-full transition-colors group-hover:border-violet-500/40">
+            <CardContent className="p-4 space-y-1">
+              <p className="text-sm font-semibold text-violet-400">Who Are You, Anonymously?</p>
+              <p className="text-xs text-muted-foreground">Take a fun personality test and create a shareable result card.</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/challenge" className="group">
+          <Card className="h-full transition-colors group-hover:border-emerald-500/40">
+            <CardContent className="p-4 space-y-1">
+              <p className="text-sm font-semibold text-emerald-400">64 District Challenge</p>
+              <p className="text-xs text-muted-foreground">Test your geography knowledge across Bangladesh.</p>
+            </CardContent>
+          </Card>
+        </Link>
         <Link href="/discover?hiddenGems=1" className="group">
           <Card className="h-full transition-colors group-hover:border-amber-500/40">
             <CardContent className="p-4 space-y-1">

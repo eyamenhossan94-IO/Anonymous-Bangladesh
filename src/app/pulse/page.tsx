@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, TrendingUp, MapPin, Info } from "lucide-react";
+import { BarChart3, TrendingUp, MapPin, Info, Facebook, Copy, Share2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export default function BangladeshPulsePage() {
   const [polls, setPolls] = useState<any[]>([]);
@@ -33,6 +34,26 @@ export default function BangladeshPulsePage() {
       body: JSON.stringify({ pollId, optionId })
     });
     if (res.ok) await load();
+  }
+
+  async function sharePoll(poll: any, platform: "facebook" | "copy" | "native") {
+    const url = `${window.location.origin}/pulse?poll=${poll.slug || poll.id}`;
+    await fetch("/api/shares", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entityType: "poll", entityId: poll.id, platform })
+    }).catch(() => undefined);
+    if (platform === "facebook") {
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, "_blank", "noopener,noreferrer");
+    } else if (platform === "copy") {
+      await navigator.clipboard.writeText(url);
+    } else if (navigator.share) {
+      await navigator.share({
+        title: "Bangladesh Pulse",
+        text: poll.question,
+        url
+      });
+    }
   }
 
   return (
@@ -92,6 +113,22 @@ export default function BangladeshPulsePage() {
                         </button>
                       );
                     })}
+                  </div>
+                  {poll.closesAt && (
+                    <p className="text-xs text-muted-foreground">
+                      Closes {new Date(poll.closesAt).toLocaleString()}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button size="sm" variant="outline" onClick={() => sharePoll(poll, "facebook")}>
+                      <Facebook className="h-4 w-4" /> Facebook
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => sharePoll(poll, "copy")}>
+                      <Copy className="h-4 w-4" /> Copy link
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => sharePoll(poll, "native")}>
+                      <Share2 className="h-4 w-4" /> Share
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
