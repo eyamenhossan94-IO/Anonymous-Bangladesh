@@ -6,17 +6,27 @@ import { Users, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useApp } from "@/components/providers/app-providers";
 
 export default function CommunitiesPage() {
+  const { auth } = useApp();
   const [communities, setCommunities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [joiningCommunityId, setJoiningCommunityId] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/communities");
-    const data = await res.json();
-    setCommunities(data.communities || []);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/communities");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not load communities.");
+      setCommunities(data.communities || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load communities.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -24,12 +34,22 @@ export default function CommunitiesPage() {
   }, []);
 
   async function toggleJoin(communityId: string) {
-    const res = await fetch("/api/communities", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ communityId })
-    });
-    if (res.ok) await load();
+    setError("");
+    setJoiningCommunityId(communityId);
+    try {
+      const res = await fetch("/api/communities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ communityId })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not update community membership.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update community membership.");
+    } finally {
+      setJoiningCommunityId(null);
+    }
   }
 
   return (
@@ -40,6 +60,12 @@ export default function CommunitiesPage() {
           Join regional and interest-based pseudonymous circles across Bangladesh.
         </p>
       </div>
+
+      {error && (
+        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
+          {error}
+        </p>
+      )}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading communities...</p>
@@ -68,15 +94,26 @@ export default function CommunitiesPage() {
                   <span>{comm._count?.posts || 0} discussions</span>
                 </div>
                 <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant={comm.joined ? "secondary" : "default"}
-                    className="flex-1"
-                    onClick={() => toggleJoin(comm.id)}
-                  >
-                    {comm.joined && <Check className="h-3.5 w-3.5" />}
-                    {comm.joined ? "Joined" : "Join Group"}
-                  </Button>
+                  {!auth.loading && !auth.authenticated && !comm.joined ? (
+                    <Link href="/login" className="flex-1">
+                      <Button size="sm" className="w-full">Sign in to join</Button>
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant={comm.joined ? "secondary" : "default"}
+                      className="flex-1"
+                      disabled={auth.loading || joiningCommunityId === comm.id}
+                      onClick={() => toggleJoin(comm.id)}
+                    >
+                      {comm.joined && <Check className="h-3.5 w-3.5" />}
+                      {joiningCommunityId === comm.id
+                        ? "Updating..."
+                        : comm.joined
+                          ? "Joined"
+                          : "Join Group"}
+                    </Button>
+                  )}
                   <Link href={`/feed`}>
                     <Button size="sm" variant="outline">Feed</Button>
                   </Link>
