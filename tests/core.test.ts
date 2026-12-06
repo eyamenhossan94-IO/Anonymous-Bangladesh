@@ -12,6 +12,8 @@ import { aggregateSafetyReviews } from "@/lib/safety/aggregator";
 import { findPotentialDuplicatePlace } from "@/lib/places/duplicate-check";
 import { createPlaceSchema, createReviewSchema, registerSchema } from "@/lib/validation/schemas";
 import { detectImageMime, stripJpegMetadata } from "@/lib/media/exif-strip";
+import { nameSimilarityScore, normalizePlaceName } from "@/lib/places/duplicate-check";
+import { sanitizeSlug, sanitizeText } from "@/lib/security/sanitize";
 
 describe("Authentication & Password Security", () => {
   it("hashes and verifies passwords with Argon2id without exposing plaintext", () => {
@@ -160,7 +162,21 @@ describe("Safe Bangladesh Time-of-Day Aggregation", () => {
   });
 });
 
+describe("Text and Slug Sanitization", () => {
+  it("removes control characters, escapes angle brackets, and creates safe slugs", () => {
+    expect(sanitizeText("Hello\u0000 <script>alert(1)</script>")).toBe(
+      "Hello &lt;script&gt;alert(1)&lt;/script&gt;"
+    );
+    expect(sanitizeSlug("  ঢাকা Tea & Coffee!  ")).toBe("place");
+  });
+});
+
 describe("Duplicate Place Detection & Validation", () => {
+  it("normalizes punctuation and preserves Bengali letters for duplicate matching", () => {
+    expect(normalizePlaceName("  ঢাকা—নগর!  ")).toBe("ঢাকা নগর");
+    expect(nameSimilarityScore("ঢাকা নগর", "ঢাকা নগর চত্বর")).toBeGreaterThanOrEqual(0.5);
+  });
+
   it("flags nearby duplicate place names within 250 meters", () => {
     const dup = findPotentialDuplicatePlace("Rabindra Sarobar Lake", 23.7462, 90.3766, [
       {

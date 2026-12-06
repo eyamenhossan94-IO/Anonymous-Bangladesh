@@ -21,8 +21,9 @@ export function haversineDistanceMeters(
 
 export function normalizePlaceName(name: string): string {
   return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+    .normalize("NFKC")
+    .toLocaleLowerCase("bn-BD")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
