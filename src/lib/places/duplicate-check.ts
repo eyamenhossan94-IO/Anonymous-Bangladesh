@@ -23,7 +23,7 @@ export function normalizePlaceName(name: string): string {
   return name
     .normalize("NFKC")
     .toLocaleLowerCase("bn-BD")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

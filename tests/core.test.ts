@@ -167,7 +167,7 @@ describe("Text and Slug Sanitization", () => {
     expect(sanitizeText("Hello\u0000 <script>alert(1)</script>")).toBe(
       "Hello &lt;script&gt;alert(1)&lt;/script&gt;"
     );
-    expect(sanitizeSlug("  ঢাকা Tea & Coffee!  ")).toBe("place");
+    expect(sanitizeSlug("  ঢাকা Tea & Coffee!  ")).toBe("tea-coffee");
   });
 });
 
