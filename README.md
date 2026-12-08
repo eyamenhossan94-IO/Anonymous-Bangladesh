@@ -69,6 +69,18 @@ npm test
 
 Open `http://localhost:3000` in your browser.
 
+## Quality Checks
+
+Run the automated checks before opening a pull request:
+
+```bash
+npm test
+npm run typecheck
+npm run build
+```
+
+For a clean database schema setup, run `npx prisma generate` after installing dependencies or changing `prisma/schema.prisma`.
+
 ## Deploying to Production
 
 1. Provision a managed PostgreSQL database (Neon, Supabase, RDS, or Railway) with PostGIS enabled (`CREATE EXTENSION IF NOT EXISTS postgis;`).
