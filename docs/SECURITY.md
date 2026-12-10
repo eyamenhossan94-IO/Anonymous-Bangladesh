@@ -17,3 +17,11 @@ Anonymous Bangladesh separates account security records from public community ac
 ## Privacy Limitations (Important)
 
 No internet-connected web application can guarantee absolute anonymity against network-level observers, browser fingerprinting outside our control, or lawful legal process. Members are advised never to share real names, phone numbers, workplace IDs, or unredacted personal documents in public threads or uploads.
+
+## Security Regression Checks
+
+The Vitest core suite verifies password hashing, public-profile privacy, role permissions, text sanitization, coordinate validation, and metadata stripping. Run it whenever authentication, moderation, upload, or place-validation code changes:
+
+```bash
+npm test
+```
