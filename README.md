@@ -74,8 +74,7 @@ Open `http://localhost:3000` in your browser.
 Run the automated checks before opening a pull request:
 
 ```bash
-npm test
-npm run typecheck
+npm run check
 npm run build
 ```
 
