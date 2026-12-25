@@ -20,7 +20,19 @@ export function checkRateLimit(
   maxRequests: number,
   windowMs: number
 ): RateLimitResult {
+  if (maxRequests <= 0 || windowMs <= 0) {
+    return { allowed: false, remaining: 0, retryAfterSeconds: 1 };
+  }
+
   const now = Date.now();
+  if (buckets.size > 1000) {
+    for (const [bucketKey, bucket] of buckets) {
+      if (bucket.resetAt <= now) {
+        buckets.delete(bucketKey);
+      }
+    }
+  }
+
   const existing = buckets.get(key);
 
   if (!existing || existing.resetAt <= now) {
