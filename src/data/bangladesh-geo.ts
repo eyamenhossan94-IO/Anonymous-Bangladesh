@@ -176,6 +176,9 @@ export const BANGLADESH_BOUNDS = {
 };
 
 export function isWithinBangladeshBounds(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return false;
+  }
   return (
     lat >= BANGLADESH_BOUNDS.minLat &&
     lat <= BANGLADESH_BOUNDS.maxLat &&
