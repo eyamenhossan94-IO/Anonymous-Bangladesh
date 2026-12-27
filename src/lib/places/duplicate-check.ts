@@ -55,14 +55,27 @@ export function findPotentialDuplicatePlace(
   longitude: number,
   nearbyPlaces: DuplicateCandidate[]
 ): (DuplicateCandidate & { distanceMeters: number }) | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
+
+  let closestMatch: (DuplicateCandidate & { distanceMeters: number }) | null = null;
+
   for (const place of nearbyPlaces) {
+    if (!Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+      continue;
+    }
     const distance = haversineDistanceMeters(latitude, longitude, place.latitude, place.longitude);
     const similarity = nameSimilarityScore(candidateName, place.name);
 
     // Same spot within 60m OR similar name within 250m
     if (distance <= 60 || (distance <= 250 && similarity >= 0.5)) {
-      return { ...place, distanceMeters: Math.round(distance) };
+      const roundedDistance = Math.round(distance);
+      if (!closestMatch || roundedDistance < closestMatch.distanceMeters) {
+        closestMatch = { ...place, distanceMeters: roundedDistance };
+      }
     }
   }
-  return null;
+
+  return closestMatch;
 }
