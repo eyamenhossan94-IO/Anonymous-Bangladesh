@@ -5,6 +5,8 @@ import {
   nameSimilarityScore,
   normalizePlaceName
 } from "@/lib/places/duplicate-check";
+import { computeTrustRanking } from "@/lib/ranking/trust-rank";
+import { deriveLabelFromCounts } from "@/lib/safety/aggregator";
 
 describe("Duplicate Place Detection", () => {
   it("returns the closest duplicate match rather than the first array item", () => {
@@ -40,5 +42,56 @@ describe("Duplicate Place Detection", () => {
     expect(normalizePlaceName("   !!!   ")).toBe("");
     expect(nameSimilarityScore("", "Dhaka")).toBe(0);
     expect(haversineDistanceMeters(23.8103, 90.4125, 23.8103, 90.4125)).toBe(0);
+  });
+});
+
+describe("Trust Ranking & Safety Label Derivation", () => {
+  it("guards non-finite inputs and applies flagged penalty", () => {
+    const now = new Date("2026-12-28T12:00:00Z");
+    const clean = computeTrustRanking(
+      {
+        authorTrustScore: 80,
+        helpfulVotes: 5,
+        visitConfirmed: true,
+        reviewLengthChars: 280,
+        hasDimensionalRatings: true,
+        createdAt: now
+      },
+      now
+    );
+    const flagged = computeTrustRanking(
+      {
+        authorTrustScore: 80,
+        helpfulVotes: 5,
+        visitConfirmed: true,
+        reviewLengthChars: 280,
+        hasDimensionalRatings: true,
+        createdAt: now,
+        isFlagged: true
+      },
+      now
+    );
+    const nonFinite = computeTrustRanking(
+      {
+        authorTrustScore: Number.NaN,
+        helpfulVotes: Number.NaN,
+        visitConfirmed: false,
+        reviewLengthChars: Number.NaN,
+        hasDimensionalRatings: false,
+        createdAt: now
+      },
+      now
+    );
+
+    expect(flagged.score).toBeCloseTo(clean.score * 0.4, 1);
+    expect(Number.isFinite(nonFinite.score)).toBe(true);
+    expect(nonFinite.factors.trust).toBe(0);
+  });
+
+  it("derives GREEN, YELLOW, RED, and GREY safety labels accurately", () => {
+    expect(deriveLabelFromCounts(0, 0, 0, 0)).toBe("GREY");
+    expect(deriveLabelFromCounts(5, 4, 1, 0)).toBe("GREEN");
+    expect(deriveLabelFromCounts(4, 2, 2, 0)).toBe("YELLOW");
+    expect(deriveLabelFromCounts(5, 2, 1, 2)).toBe("RED");
   });
 });

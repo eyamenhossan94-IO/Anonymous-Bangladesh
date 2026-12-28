@@ -37,13 +37,17 @@ export function computeTrustRanking(
   const T = clamp0to100(input.authorTrustScore);
 
   // Helpfulness scales smoothly with diminishing returns around 25 helpful votes
-  const H = clamp0to100((Math.log1p(Math.max(0, input.helpfulVotes)) / Math.log1p(25)) * 100);
+  const helpfulVotes = Number.isFinite(input.helpfulVotes) ? Math.max(0, input.helpfulVotes) : 0;
+  const H = clamp0to100((Math.log1p(helpfulVotes) / Math.log1p(25)) * 100);
 
   // Visit confirmation grants full 100 on V; unconfirmed remains eligible (25 baseline)
   const V = input.visitConfirmed ? 100 : 25;
 
   // Detail quality reflects thoughtful length + structured ratings
-  const lengthNorm = Math.min(1, Math.max(0, input.reviewLengthChars) / 280) * 75;
+  const reviewChars = Number.isFinite(input.reviewLengthChars)
+    ? Math.max(0, input.reviewLengthChars)
+    : 0;
+  const lengthNorm = Math.min(1, reviewChars / 280) * 75;
   const dimensionBonus = input.hasDimensionalRatings ? 25 : 0;
   const D = clamp0to100(lengthNorm + dimensionBonus);
 
@@ -60,7 +64,7 @@ export function computeTrustRanking(
   const score = Number(rawScore.toFixed(2));
   const explanation = buildTransparentExplanation({
     visitConfirmed: input.visitConfirmed,
-    helpfulVotes: input.helpfulVotes,
+    helpfulVotes,
     detailScore: D,
     freshnessScore: F
   });
@@ -79,6 +83,7 @@ export function computeTrustRanking(
 }
 
 function clamp0to100(val: number): number {
+  if (!Number.isFinite(val)) return 0;
   return Math.min(100, Math.max(0, val));
 }
 
