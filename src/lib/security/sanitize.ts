@@ -21,11 +21,16 @@ export function sanitizeSlug(input: string): string {
 }
 
 export function isValidSafeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/uploads/")) {
+    return !trimmed.includes("..") && !trimmed.includes("\\");
+  }
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(trimmed);
     return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
-    return url.startsWith("/uploads/");
+    return false;
   }
 }
 

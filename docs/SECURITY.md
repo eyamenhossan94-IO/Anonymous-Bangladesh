@@ -20,7 +20,7 @@ No internet-connected web application can guarantee absolute anonymity against n
 
 ## Security Regression Checks
 
-The Vitest core suite verifies password hashing, public-profile privacy, role permissions, text sanitization, coordinate validation, and metadata stripping. Run it whenever authentication, moderation, upload, or place-validation code changes:
+The Vitest suite verifies password hashing, rate limiting, crypto helpers, public-profile privacy, role permissions, text/URL sanitization, geo/coordinate bounds, duplicate matching, trust/safety aggregation, translation parity, and image metadata stripping. Run it whenever authentication, moderation, upload, or place-validation code changes:
 
 ```bash
 npm test
