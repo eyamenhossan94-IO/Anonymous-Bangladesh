@@ -80,6 +80,9 @@ npm run build
 
 For a clean database schema setup, run `npx prisma generate` after installing dependencies or changing `prisma/schema.prisma`.
 
+Before submitting a change, also review `CONTRIBUTING.md` for the repository's
+branch, validation, and commit expectations.
+
 ## Deploying to Production
 
 1. Provision a managed PostgreSQL database (Neon, Supabase, RDS, or Railway) with PostGIS enabled (`CREATE EXTENSION IF NOT EXISTS postgis;`).
